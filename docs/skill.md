@@ -316,6 +316,7 @@ SetItemDropRate(G_CDataManager(), 10.0);
 | HMAC 密钥 | `/home/fy/ws/dnf-server/pvf-guard/hmac_secret`（不要写入文档/提交） |
 | systemd | `dnf-pvf-guard.service`，监听 `0.0.0.0:5505`，上游 `http://127.0.0.1:5506` |
 | 客户端 guard | GM 静态目录 `dnf-pvf-guard.exe` |
+| 源码 / 构建 | 仓库 [`guard/`](../guard/)（`server/`、`client/`、`build.sh`、systemd unit；`hmac_secret` 不提交） |
 
 常用命令：
 

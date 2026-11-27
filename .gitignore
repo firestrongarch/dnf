@@ -1,0 +1,8 @@
+# PVF guard runtime data (secret, large PVF, built binaries)
+guard/hmac_secret
+guard/client/Script.pvf
+guard/client/Script.pvf.*
+guard/bin/
+guard/dnf-pvf-guard
+guard/dnf-pvf-guard.exe
+*.bak-pvfguard

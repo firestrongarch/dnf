@@ -1,0 +1,16 @@
+[Unit]
+Description=DNF client PVF hash guard proxy (port 5505 -> gate 5506)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+User=fy
+Group=fy
+WorkingDirectory=/home/fy/ws/dnf-server/pvf-guard
+ExecStart=/home/fy/ws/dnf-server/pvf-guard/dnf-pvf-guard -listen 0.0.0.0:5505 -upstream http://127.0.0.1:5506
+Restart=always
+RestartSec=2
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target
