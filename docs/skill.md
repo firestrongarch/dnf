@@ -455,6 +455,9 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:5505/healthz
 - **直升券钩子的第二个参数是槽位不是物品 ID**：`CUser::increase_status(short itemIndex)`（0x086657FC）与
   `CUser::use_stackable(short slot, ...)`（0x0865E0AE）传的都是背包槽位；必须用槽位读出 `Inven_Item` 再取 itemKey，
   否则券检测不到、也不会被扣除（表现为“使用后券还在”）。
+- **70 券走的是 `increase_status`，原函数不会消耗物品**。必须在 `onLeave` 同步执行升级/任务/槽位，再主动
+  `CInventory_delete_item(inven, 1, slot, 1, 8, 1)`；`use_stackable` 路径原函数已消耗，不能再删一次（否则删到别的格子）。
+  旧实现用延迟 apply，客户端等不到结果会掉线。
 - 同一地址只能挂一个 `Interceptor.attach`，重复挂会静默覆盖前一个 hook；新增钩子前先 grep 地址是否已被使用。
 
 ### 14.3 注意事项
@@ -502,22 +505,27 @@ sell = floor([value] × percent / 1000)
 
 ## 16. Boss 额外池 / 深渊史诗 / 槽位与难度（2026-11-27）
 
-### 16.1 `checkBossRoom` 不可靠
+### 16.1 `checkBossRoom` 不可靠 / boss 模板 ID 取参
 
 - `CParty::checkBossRoom()`（0x0822D8F6）不是“是否 boss 房”，而是
   `CBattle_Field::check_end_point()`（0x0822CFA6）：比较当前坐标与地图终点坐标。
 - 远古 / 魂·远古 / 异界的 boss 房经常不是地图终点，因此用它当额外池门槛会整池跳过。
-- 现改为按 `CParty::kill_monster` 的怪物 ID（`args[2]`，第三个显式参数）直接匹配 boss 白名单。
+- **`CParty::kill_monster` 的 `args[2]` 是地图 UID，不是怪物模板 ID**。按它匹配 boss 白名单会全部不中。
+- 正确做法：钩 `CBattle_Field::kill_monster`，在 `onLeave` 读 `map_monster+0xc`（`int`）才是怪物模板 ID；
+  `CParty::kill_monster` 里只保存 party / killer / UID，等 `CBattle_Field` 触发时再匹配。
 - boss ID 不要手抄：读 `.dgn` 的 `[boss map]`，再用 `.map` 的 `[dungeon]` 字段反查同 dungeon id 的 boss 图，
   取 `[monster]` 行里带 `[boss]` 的 ID。本次据此修正：
   - 魂·悲鸣 `61756`（不是 61757）
   - 魂·卡勒特 `61136`
   - 异界哥布林王国 `61809`、兰蒂卢斯鹰犬 `61416`
-- 三档领主额外池（`TICKET_BOSS_IDS`）：
-  - 券共享随机池 + `1204 TP+1` + `1038 SP+20`；
-  - 爆率按难度 1~5 为 10%/12.5%/15%/17.5%/17.5%（千分比数组 `[0,100,125,150,175,175]`）；
+- 三档领主额外池：
+  - 券共享随机池（`TICKET_BOSS_DROPS`）+ 主额外池 `TICKET_BOSS_EXTRA_DROPS`（TP+1 `1204`、SP+20 `1038`、硬币 `8388×100`、增幅书 `1286`、分解机 `2600548×20`）；
+  - 独立池：三国礼盒 `[10008769,10008770]`、毕业附魔宝珠 26 件、顶级灿烂徽章 16 件；
+  - 基础（远古）难度 1~5 为 10%/12.5%/15%/17.5%/17.5%（千分比数组 `[0,100,125,150,175,175]`），异界 +50（+5 个百分点），魂图 +100（+10 个百分点）；
   - 难度用 `CBattle_Field::get_dungeon_diff`（0x080F981C）从 `party+0xB24` 读取；
+  - 每个池/每件都独立判定；数量 >1 的条目由 `CBattle_Field::drop_item` 钩子改写 `map_item+0x17`，生成地面堆叠，不进背包；
   - 约定：以后新增额外池物品默认独立爆率（`TICKET_BOSS_EXTRA_DROPS`），除非明确要求放入共享随机池。
+- 泰拉石：`TERRA_WEAPON_BOSS_IDS = { 17: 1 }`，只有牛头械王掉；不要再用 `ANCIENT_MONSTER_IDS` 泛匹配。
 
 ### 16.2 深渊史诗概率
 
@@ -531,9 +539,10 @@ sell = floor([value] × percent / 1000)
 
 ### 16.3 辅助装备/魔法石槽位
 
-- `charac_stat.add_equipslot_flag` 是 `_Charac_info+0x123E` 的字节：
+- **正确字段是 `taiwan_cain.charac_stat.add_slot_flag`**（不是 `add_equipslot_flag`）；它对应 `_Charac_info+0x123E` 的字节：
   - bit0 = 辅助装备（任务奖励 `[slot expansion] 20`）
   - bit1 = 魔法石（`[slot expansion] 21`）
+- `add_equipslot_flag` 是同一张表里的另一列（所有角色都为 1），与槽位开关无关，不要写错。
 - 读/写：`CUserCharacInfo::GetCurExEquipSlotStat`（0x08696AFE）/ `SetCurExpEquipSlotStat`（0x084EC44C）。
 - 70 券标记任务不会自动发任务奖励，所以必须额外置位；置位后可用
   `MSG_EXPAND_EQUIPSLOT_FLAG_UPDATE`（header type=1, id=0x18E，两个 byte：`1` + 新 flag）立即刷新客户端。

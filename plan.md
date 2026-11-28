@@ -202,7 +202,7 @@
 
 - **Boss 额外池修复**
   - 根因：`CParty::checkBossRoom()` 内部是 `CBattle_Field::check_end_point()`（当前坐标 == 地图终点），远古/魂图/异界很多 boss 房不是终点，导致整个额外池被跳过；此外魂·悲鸣 boss 实际是 `61756`（旧表写成 61757）、魂·卡勒特 `61136` 和异界哥布林王国 `61809`/兰蒂卢斯鹰犬 `61416` 漏配。
-  - frida 已移除 `checkBossRoom` 门槛，改为按 `TICKET_BOSS_IDS` / `ANCIENT_MONSTER_IDS` 的 boss 怪物 ID 直接触发（保留 party+怪物 ID 2 秒去重）；补全上述 4 个 ID，并把 `1084/1085/61001/61278/61614/61628` 加入远古泰拉石武器池。
+  - frida 已移除 `checkBossRoom` 门槛，改为按 `TICKET_BOSS_IDS` / `ANCIENT_MONSTER_IDS` 的 boss 怪物 ID 直接触发（保留 party+怪物 ID 2 秒去重）；补全上述 4 个 ID，并把 `1084/1085/61001/61278/61614/61628` 加入远古泰拉石武器池。**2026-11-27 后续纠正：`CParty::kill_monster args[2]` 是地图 UID，改钩 `CBattle_Field::kill_monster` 读 `map_monster+0xc`；`ANCIENT_MONSTER_IDS` 已删除，泰拉石只认牛头械王 `17`。**
   - 三档领主额外池新增 **SP+20 技能书 `1038`**（独立爆率）；TP+1 技能书 `1204` 仍为独立爆率。
   - 额外池爆率按副本难度：难度 1~5 为 **10% / 12.5% / 15% / 17.5% / 17.5%（最高档封顶）**；券共享随机池、TP 书、SP 书都按该难度爆率判定。
   - **约定：以后新增额外池物品除非特殊说明，默认独立爆率**（放入 `TICKET_BOSS_EXTRA_DROPS`），不加入共享随机券池。
@@ -216,7 +216,7 @@
 - **全难度血量 -50%**
   - 三张 `monsterapcdifficultybonus.tbl` 的 `[dungeon party balance]` 第 5 行由 `10/20/25/50/50` 改为 `5/10/12.5/25/25`（相对初始血量 10 倍 → 5 倍）。
 - **70 级直升券解锁槽位**
-  - 70 券使用后除标记 1~69 任务外，调用 `CUserCharacInfo::SetCurExpEquipSlotStat` 把 `add_equipslot_flag` 置为 `3`（bit0 辅助装备 / bit1 魔法石），并发送 `MSG_EXPAND_EQUIPSLOT_FLAG_UPDATE`（header 1/0x18E）立即刷新客户端；同时写 `charac_stat.add_equipslot_flag` 持久化。
+  - 70 券使用后除标记 1~69 任务外，调用 `CUserCharacInfo::SetCurExpEquipSlotStat` 把 `add_slot_flag` 置为 `3`（bit0 辅助装备 / bit1 魔法石；**2026-11-27 纠正：不是 `add_equipslot_flag`**），并发送 `MSG_EXPAND_EQUIPSLOT_FLAG_UPDATE`（header 1/0x18E）立即刷新客户端；同时写 `charac_stat.add_slot_flag` 持久化。
   - 当前 GSDF（charac_no=2）已在数据库直接置为 3；`free`/`Rain` 未改动。
 - **所有副本难度直接解锁**
   - frida 在角色进入世界后调用 `CDungeonClear::addClearedDungeon`，把 `/data/dungeon_ids.txt`（333 个副本 ID）全部标为难度 5（普通~英雄），再 `CUser::SendDungeonClearList` 通知客户端，并触发 `charac_inven_expand/member_dungeon` 存盘。
@@ -246,6 +246,43 @@
   - 大小 `184,480,984`，SHA-256 `afd7c489b332e1d3aa4d2fd317742d3bad2be8d3c7c17c43f6d8a6667f3f5127`，全量 343,377 文件 CRC 0 错误，数据区无 gap。
   - 两频道 `Loading Items Success` / `started successfully`，frida 正常加载；guard 已同步新哈希。
 - [ ] 待实测：普通图/远古图粉装体感 30%；赛丽亚商店新商品可见且扣金币正确。
+
+## 已完成（待在线实测）— 原始血量 + Boss ID 修复 + 三档概率 + 新独立池 + 槽位/70 券（2026-11-27/28）
+
+- **Boss 模板 ID 取参修复**
+  - 根因：`CParty::kill_monster` 的 `args[2]` 是**地图 UID**，不是怪物模板 ID；此前按它匹配 boss 白名单，导致额外池整体不触发。
+  - 改为钩 `CBattle_Field::kill_monster`，在 `onLeave` 读 `map_monster+0xc` 才是真正的怪物模板 ID；`CParty::kill_monster` 只保存 party/killer/UID。
+  - 已实测：击杀狄瑞吉 `62116` 掉黑色瘟疫防具，日志 `drop enhance kill ... monster=62116`。
+- **泰拉石只认牛头械王**
+  - `TERRA_WEAPON_BOSS_IDS = { 17: 1 }`；删除 `ANCIENT_MONSTER_IDS` 泛匹配，避免所有小怪都掉泰拉石。
+  - 虫王 `61143`、狄瑞吉 `62116` 仍走各自固定池。
+- **血量恢复原始值**
+  - 三张 `monsterapcdifficultybonus.tbl` 的 `[dungeon party balance]` 第 5 行由 `5/10/12.5/25/25` 恢复为干净 PVF 的 `1/2/2.5/5/5`（普通/冒险/勇士/王者/英雄），不再额外乘倍率。
+  - 等长原位 float 替换，只重算文件/树/header CRC；新 PVF SHA-256 `a430e5af...`，大小 `184,480,984`。
+- **Boss 额外池三档概率**
+  - 基础（远古）难度 1~5：`10% / 12.5% / 15% / 17.5% / 17.5%`（`TICKET_BOSS_DROP_RATES = [0,100,125,150,175,175]` 千分比）。
+  - 异界 `OTHERVERSE_EXTRA_RATE = 50`（+5 个百分点）：`15/17.5/20/22.5/22.5%`。
+  - 魂图 `SOUL_EXTRA_RATE = 100`（+10 个百分点）：`20/22.5/25/27.5/27.5%`。
+  - 共享券池、主额外池每件、三国礼盒、附魔宝珠、灿烂徽章均按同一 `rd.rate` **各自独立判定**。
+- **主额外池**
+  - `TICKET_BOSS_EXTRA_DROPS`：TP+1 `1204`、SP+20 `1038`、同桌硬币 `8388 ×100`、纯净的增幅书 `1286`、优质便携式分解机 `2600548 ×20`。
+  - 数量 >1 的物品由 `CBattle_Field::drop_item` 钩子把 `map_item+0x17` 改为目标数量，生成一个**地面堆叠，不进背包**。
+- **新增独立池**
+  - 毕业附魔宝珠 26 件（`ENCHANT_BEAD_DROPS`），命中随机 1 件。
+  - 顶级灿烂徽章 16 件（`TOP_EMBLEM_DROPS`，红/蓝/绿/黄），命中随机 1 件。
+  - 三国名将礼盒合并为一个池 `SANGUO_BOX_DROPS = [10008769, 10008770]`：宠物自选 / 宠物装备自选，一次判定随机 1 个；`10008770` 已从主额外池移除，避免双掉。
+  - 当前 PVF 没有宠物附魔宝珠，未添加宠物附魔。
+- **槽位字段纠正**
+  - 正确字段是 `taiwan_cain.charac_stat.add_slot_flag`（不是 `add_equipslot_flag`）；bit0 辅助装备 / bit1 魔法石。
+  - GSDF（charac_no=2）、Rain（charac_no=3）已置 3；登录日志 `login equip slot stat: charac_no=2 stat=3`。
+  - 70 券仍通过 `CUserCharacInfo::SetCurExpEquipSlotStat` 置位并发 `MSG_EXPAND_EQUIPSLOT_FLAG_UPDATE`（header 1/0x18E）。
+- **70 券同步生效/消耗**
+  - 70 券被客户端当 stat book 走 `CUser::increase_status`；改为在 `onLeave` 同步生效，并主动 `CInventory_delete_item` 删除物品，避免延迟 apply 导致客户端超时掉线。
+  - `CUser::use_stackable` 路径原函数已消耗物品，只生效、不重复删除。
+- **PVF**
+  - 新 SHA-256 `a430e5afb0d57005e3bc5aa02b50dbdddd3a4eb0f37d276453a46aed94915d73`，大小 `184,480,984`；全量 CRC 校验通过，两频道启动成功，guard 客户端副本/`expected_sha256` 已同步。
+- [ ] 实测：三国礼盒/附魔宝珠/灿烂徽章实际掉落；硬币地面 `×100`；70 券消失/不掉线；GSDF 槽位显示。
+- 回滚：`Script.pvf.bak-20261127-before-hp-original`、`frida.js.bak-20261127-before-bossid-ticket-slot`。
 
 ## 变更记录
 
@@ -278,3 +315,6 @@
 - **2026-11-27（Rain SP 恢复）**：Rain（charac_no=3）`remain_sp` 由 `2147478778` 恢复为异常前最后正常值 `255`，`remain_sp_2nd` 由 `2147483647` 恢复为 `3450`；技能加点 `skill_slot` 未改。依据 MySQL binlog：2026-11-25 11:40:59 前为 255/3450，之后同时跳变为接近 INT_MAX 的异常值。
 - **2026-11-27（仓库归档 guard）**：把 `dnf-gate-guard` 的客户端/服务端源码、`build.sh`、systemd unit、`sync_client_pvf.sh` 归档到仓库 `guard/`；公开版本移除硬编码 HMAC 密钥和 ZeroTier 虚拟 IP，密钥改为构建时注入；`hmac_secret`、`client/Script.pvf`、编译产物不提交。
 - **2026-11-27（取消分解额外 ×10）**：`hook_profession_yield_10x` 移除分解师 `DisJoint::GetResult` 与预览诊断钩子，避免和全局倍率收益双重叠加；炼金/人偶/附魔提取 ×10 保留。frida 日志改为 `profession extraction x10 hooks installed (decomposition extra disabled)`。
+- **2026-11-27（Boss ID/泰拉石/70 券/槽位修复）**：`CParty::kill_monster` 的 `args[2]` 实为地图 UID，改钩 `CBattle_Field::kill_monster` 并在 `onLeave` 读 `map_monster+0xc`；实测狄瑞吉 `62116` 掉防具。泰拉石改为只认牛头械王 `17`，删除 `ANCIENT_MONSTER_IDS` 泛匹配。70 券改为 `increase_status` onLeave 同步生效并主动删物品，`use_stackable` 不重复删。槽位字段纠正为 `charac_stat.add_slot_flag`，GSDF/Rain=3。备份 `frida.js.bak-20261127-before-bossid-ticket-slot`。
+- **2026-11-27（血量恢复原始）**：三张 `monsterapcdifficultybonus.tbl` 的 HP 行由 `5/10/12.5/25/25` 恢复为干净 PVF 的 `1/2/2.5/5/5`；等长原位替换，重算 CRC；新 PVF SHA-256 `a430e5af...`，guard 已同步。备份 `Script.pvf.bak-20261127-before-hp-original`。
+- **2026-11-28（三档概率 + 新独立池）**：远古基础 10/12.5/15/17.5/17.5%，异界 +5、魂图 +10 个百分点；主额外池加入硬币 `8388×100`、纯净的增幅书 `1286`、优质便携式分解机 `2600548×20`；新增附魔宝珠 26 件、灿烂徽章 16 件、三国名将礼盒 `[10008769,10008770]` 三个独立池；三国两礼盒合并为一个池一次判定，`10008770` 从主池移除；数量 >1 用 `drop_item` 钩子改为地面堆叠。未改 PVF。
