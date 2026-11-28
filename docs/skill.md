@@ -525,7 +525,7 @@ sell = floor([value] × percent / 1000)
   - 难度用 `CBattle_Field::get_dungeon_diff`（0x080F981C）从 `party+0xB24` 读取；
   - 每个池/每件都独立判定；数量 >1 的条目由 `CBattle_Field::drop_item` 钩子改写 `map_item+0x17`，生成地面堆叠，不进背包；
   - 约定：以后新增额外池物品默认独立爆率（`TICKET_BOSS_EXTRA_DROPS`），除非明确要求放入共享随机池。
-- 泰拉石：`TERRA_WEAPON_BOSS_IDS = { 17: 1 }`，只有牛头械王掉；不要再用 `ANCIENT_MONSTER_IDS` 泛匹配。
+- 泰拉石：`TERRA_WEAPON_BOSS_IDS = { 17: 1 }`，只有牛头械王掉；它和虫王 `61143` 只走专属池，不参与通用额外池。不要再用 `ANCIENT_MONSTER_IDS` 泛匹配。
 
 ### 16.2 深渊史诗概率
 
