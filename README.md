@@ -73,7 +73,7 @@ mkdir -p /data/log /data/mysql /data/data
 # 注意：镜像名中的 debian13 应与上一步拉取的版本一致
 docker run -d \
   -e PUBLIC_IP=x.x.x.x \
-  -e DNF_DB_ROOT_PASSWORD=88888888 \
+  -e DNF_DB_ROOT_PASSWORD=<已脱敏> \
   -e GATE_AES_KEY=a1b2c3d4e5f6789012345678901234567890abcdef0123456789abcdef012345 \
   -v /data/log:/home/neople/game/log \
   -v /data/mysql:/var/lib/mysql \
@@ -382,7 +382,7 @@ docker exec dnf tail -f /data/log/game_siroco11/current
 | `WEB_USER` | `root` | supervisor 管理页面账号 |
 | `WEB_PASS` | `123456` | supervisor 管理页面密码 |
 | `GM_ACCOUNT` | `gmuser` | GM 账号 |
-| `GM_PASSWORD` | `gmpass` | GM 密码 |
+| `GM_PASSWORD` | `<已脱敏>` | GM 密码 |
 | `GM_CONNECT_KEY` | `763WXRBW3PFTC3IXPFWH` | GM 通讯密钥 |
 | `GM_LANDER_VERSION` | `20180307` | 登录器版本 |
 

@@ -20,7 +20,7 @@
 | 部署档案 | `/home/fy/ws/dnf-server/部署信息.txt`（地址、密钥、密码、端口、备份路径） |
 | GM 网页 | `/home/fy/ws/dnf-gm`（Flask + waitress，systemd 服务 `dnf-gm`，端口 8080）；含 ZeroTier 连接状态卡（`/api/zerotier`，只读调用 `sudo -n zerotier-cli`）和在线状态徽标（`frida.online_users` + `/api/online`） |
 | 对外入口 | ZeroTier 虚拟 IP（地址与网络 ID 已脱敏），外部登录入口 `http://<虚拟IP>:5505` 为 **PVF guard**；容器内 gate 仅在宿主机 `127.0.0.1:5506` |
-| MySQL | 宿主 `127.0.0.1:3306`（仅本机映射）；root/`88888888`；受限账号 `gm` |
+| MySQL | 宿主 `127.0.0.1:3306`（仅本机映射）；root/`<已脱敏>`；受限账号 `gm` |
 
 常用命令：
 
