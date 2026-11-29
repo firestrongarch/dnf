@@ -350,6 +350,25 @@
   - [ ] 待实测：70 券 SP 正确、券立即消失、重登不复活；券池多件独立掉落；多件掉落落点分散。
 - 回滚：`frida.js.bak-20261130-before-ticket-sp-independent`；数据库 `skill_bak_20261130_before_spfix.sql`。
 
+## 已完成（待在线实测）— 异界礼盒 + 材料/分解 10x（2026-11-30）
+
+- **异界 Boss 礼盒池**
+  - 新增 `OTHERVERSE_BOX_TYPES`，3 种礼盒：2期勇者套装礼盒(防具) `8382`、3期勇者套装礼盒(防具) `8383`、2期勇者套装礼盒(辅助/魔法石) `8670/8671`。
+  - 仅对现有异界 Boss 池（`OTHERVERSE_BOSS_IDS`，5 个最终 Boss）生效；命中后随机 1 种，概率沿用 `rd.rate`，即 15% / 17.5% / 20% / 22.5% / 22.5%。
+  - 日志 `otherverse box drop`。
+- **异界材料 10x**
+  - `OTHERVERSE_MATERIAL_IDS`：异次元碎片 `3311`、恶魔结晶 `3290`（含 `3287/3288/3289`）、异界的记忆碎片 `3293`、浓缩的异界精髓 `3245`、异界之痕 `8041`、来自异界的怨恨 `4327/3222`、异界气息净化书 `1183`、异次元气息 `1254-1257/4735-4738`、扭曲的异次元结晶 `4342/4485`、混沌魔石 `3228/3229`、异次元荧光溶液 `3302`。
+  - 在 `CBattle_Field::drop_item` 地面掉落钩子中固定 ×10；`set_add_info` 对异界材料跳过，避免与随机 1~20 叠加；仍受堆叠上限约束。
+  - 日志 `otherverse material x10`。
+- **分解异界装备 10x**
+  - 新增 `otherverse_equipment_ids.txt`：从 `etc/independentdrop/*.etc` 与克伦特商店收集 **7,710** 件异界装备 ID。
+  - 新增 `DisJoint::GetResult`（`0x084733F6`）和 `expert_job::CDisjointer::get_disjoint_result_`（`0x085D234A`）钩子；仅对白名单装备，把 `DisJointResult` 的 main/extra/big 数量 ×10。
+  - 日志 `otherverse disassemble x10`；结果指针/数量做去重，避免两条路径重复 ×10。
+- **验证**
+  - `frida.js` 通过 esprima 语法检查；两频道热加载 `otherverse disassemble x10 hooks installed, equipment_ids=7710`，均 ready。
+  - [ ] 待实测：异界最终 Boss 掉三种礼盒；`3311/3290` 等材料 10x；分解异界装备输出 10x。
+- 回滚：`frida.js.bak-20261130-before-otherverse-box-material10x`。
+
 ## 变更记录
 
 - **2026-11-22**：完成部署与 Tailscale；GM 网页上线；掉率一阶段（紫/粉 ×10）与二阶段（粉再 ×10）；PVF 首改因 CRC 校验启动失败，已回滚并按正确流程重打包上线。
@@ -388,3 +407,4 @@
 - **2026-11-28（赛丽亚商店第三批：50 级传承）**：上架神圣的战争女神防具 25 件、神圣的斗魔命运首饰 3 件、50 级普通传承武器 28 件，统一 1,000,000；价格写入 `.equ` `[price]`，商店 `.shp` 增加 56 个 ID。PVF 完整重排，大小 `184,481,336`，SHA-256 `8ec0b3e4...`，57 个文件内容变化，全量 CRC 0 错误，两频道启动成功，guard 已同步。备份 `Script.pvf.bak-20261128-before-seria-shop3`。
 - **2026-11-30（70 券 SP/消耗 + 独立掉落 + 分散）**：`api_CUser_gain_exp_sp` 清零 SP/SFP 输出参数，修复 70 券使用后 SP 变成 `0x01000000+`；删除券后补 `CUser::SendUpdateItem` + `CUser::SaveInventory`，解决客户端不消失/重登复活；`TICKET_BOSS_DROPS` 改为 6 件逐件独立；`CParty::drop_item_gm` 通知坐标 300/240 随机偏移 ±80，解决多件掉落重叠。数据库修复 charac_no=4 为 `7680/7680`、Rain 为 `255/3450`。frida 语法通过、两频道加载正常。备份 `frida.js.bak-20261130-before-ticket-sp-independent`、`skill_bak_20261130_before_spfix.sql`。
 - **2026-11-30（宝珠/徽章随机 3 件，删除三国礼盒）**：`ENCHANT_BEAD_DROPS` / `TOP_EMBLEM_DROPS` 命中后用 `pick_random_unique(pool, 3)` 取 3 件不同物品，逐件掉落，每件 1 个；删除 `SANGUO_BOX_DROPS` 与 `sanguo box drop` 判定，三国名将礼盒不再掉落。frida 语法通过，两频道热加载正常。
+- **2026-11-30（异界礼盒 + 材料/分解 10x）**：新增异界 Boss 三种勇者礼盒（`8382/8383/8670/8671`，随机 1 种，`rd.rate` 15%~22.5%）；新增 `OTHERVERSE_MATERIAL_IDS`，异次元碎片/恶魔结晶/异界记忆碎片等固定 ×10；新增 `otherverse_equipment_ids.txt`（7,710 件）与 `DisJoint::GetResult` / `CDisjointer::get_disjoint_result_` 钩子，分解异界装备结果 ×10。frida 语法通过，两频道热加载 `equipment_ids=7710`。备份 `frida.js.bak-20261130-before-otherverse-box-material10x`。
