@@ -519,12 +519,14 @@ sell = floor([value] × percent / 1000)
   - 魂·卡勒特 `61136`
   - 异界哥布林王国 `61809`、兰蒂卢斯鹰犬 `61416`
 - 三档领主额外池：
-  - 券共享随机池（`TICKET_BOSS_DROPS`）+ 主额外池 `TICKET_BOSS_EXTRA_DROPS`（TP+1 `1204`、SP+20 `1038`、硬币 `8388×100`、增幅书 `1286`、分解机 `2600548×20`）；
-  - 独立池：三国礼盒 `[10008769,10008770]`、毕业附魔宝珠 26 件、顶级灿烂徽章 16 件；
+  - 券池 `TICKET_BOSS_DROPS` **6 件逐件独立**：70 券 `8267`、+12/+13 增幅 `8237/8324`、+12/+13 强化 `8380/7814`、强化保护券 `8378`；
+  - 主额外池 `TICKET_BOSS_EXTRA_DROPS`（TP+1 `1204`、SP+20 `1038`、硬币 `8388×100`、增幅书 `1286`、分解机 `2600548×20`）逐件独立；
+  - 独立池：三国礼盒 `[10008769,10008770]`、毕业附魔宝珠 26 件、顶级灿烂徽章 16 件，各池一次判定、池内随机 1 件；
   - 基础（远古）难度 1~5 为 10%/12.5%/15%/17.5%/17.5%（千分比数组 `[0,100,125,150,175,175]`），异界 +50（+5 个百分点），魂图 +100（+10 个百分点）；
   - 难度用 `CBattle_Field::get_dungeon_diff`（0x080F981C）从 `party+0xB24` 读取；
-  - 每个池/每件都独立判定；数量 >1 的条目由 `CBattle_Field::drop_item` 钩子改写 `map_item+0x17`，生成地面堆叠，不进背包；
-  - 约定：以后新增额外池物品默认独立爆率（`TICKET_BOSS_EXTRA_DROPS`），除非明确要求放入共享随机池。
+  - 数量 >1 的条目由 `CBattle_Field::drop_item` 钩子改写 `map_item+0x17`，生成地面堆叠，不进背包；
+  - 落点分散：`CParty::drop_item_gm` 的固定通知坐标 300/240 在 `0x85A75A1` 处写入栈，钩子只在 `drop_enhance_scatter` 为真时随机偏移 ±80 后写回 `[ebp-0x20]/[ebp-0x1e]`；
+  - 约定：以后新增额外池物品默认独立爆率（`TICKET_BOSS_EXTRA_DROPS`），不再使用共享随机池。
 - 泰拉石：`TERRA_WEAPON_BOSS_IDS = { 17: 1 }`，只有牛头械王掉；它和虫王 `61143` 只走专属池，不参与通用额外池。不要再用 `ANCIENT_MONSTER_IDS` 泛匹配。
 
 ### 16.2 深渊史诗概率
@@ -546,6 +548,12 @@ sell = floor([value] × percent / 1000)
 - 读/写：`CUserCharacInfo::GetCurExEquipSlotStat`（0x08696AFE）/ `SetCurExpEquipSlotStat`（0x084EC44C）。
 - 70 券标记任务不会自动发任务奖励，所以必须额外置位；置位后可用
   `MSG_EXPAND_EQUIPSLOT_FLAG_UPDATE`（header type=1, id=0x18E，两个 byte：`1` + 新 flag）立即刷新客户端。
+- **70 券 SP 异常**：`CUser::gain_exp_sp(int, int&, int&, eExpAddReason, int, bool)` 的后两个 `int&` 是
+  `_check_level_up` 的 SP/SFP 累加输出。frida 调用前必须 `writeInt(0)` 清零；否则未初始化栈值会被当已有值累加，
+  SP 变成 `0x01000000+`（如 `16777231`）。
+- **70 券删除**：`CInventory::delete_item` 只删服务端对象，不发客户端刷新、不立即存库。删除成功后补：
+  `CUser::SendUpdateItem(user, 1, 0, slot)`（0x0867C2D8）+ `CUser::SaveInventory(user)`（0x0864FE52），
+  否则客户端继续显示，重登可能复活。
 - 参考 `CUser::quest_reward` 中 reward type 0x16 的分支（0x0867087D 起）。
 
 ### 16.4 所有副本难度解锁

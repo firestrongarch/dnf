@@ -326,6 +326,25 @@
 - [ ] 待实测：56 件商品显示、价格 1,000,000、购买扣金币/发货正常。
 - 回滚：`Script.pvf.bak-20261128-before-seria-shop3`。
 
+## 已完成（待在线实测）— 70 券 SP/消耗 + 独立掉落 + 落点分散（2026-11-30）
+
+- **70 级直升券 SP 异常**
+  - 根因：`CUser::gain_exp_sp(int, int&, int&, ...)` 的 `int&` 是 SP/SFP 累加输出；`api_CUser_gain_exp_sp` 之前用 `Memory.alloc(4)` 未清零，`_check_level_up` 把未初始化值当已有值累加，SP 变成 `0x01000000+`（如 `16777231`）。
+  - 修复：每次调用前 `a2.writeInt(0); a3.writeInt(0);`，并记录 `gain exp sp: exp=... sp=... sfp=...`。
+  - 数据修复：charac_no=4（剑圣，71 级）`remain_sp/remain_sp_2nd` 恢复为 71 级总 SP `7680/7680`；Rain（charac_no=3）恢复为 `255/3450`。
+- **70 券使用后不消失**
+  - 根因：直接 `CInventory::delete_item` 只删服务端对象，不发客户端刷新包，也不立即存库；客户端仍显示，重登可能复活。
+  - 修复：删除成功后调用 `CUser::SendUpdateItem(user, 1, 0, slot)` 和 `CUser::SaveInventory(user)`。
+- **Boss 券池全部独立**
+  - `TICKET_BOSS_DROPS` 从“1 次共享 roll，随机 1 件”改为 6 件逐件独立 roll：70 券 `8267`、+12/+13 增幅 `8237/8324`、+12/+13 强化 `8380/7814`、强化保护券 `8378`。
+  - 主额外池 5 件原本就是逐件独立；三国/宝珠/徽章仍为各自池内随机 1 件。
+- **掉落落点分散**
+  - `CParty::drop_item_gm` 在 `0x85A75A1` 处把固定通知坐标 300/240 写入栈；新增钩子仅在本脚本触发 Boss 额外掉落时随机偏移 ±80，避免多件全叠在同一点。
+- **验证**
+  - `frida.js` 通过 esprima 语法检查；两频道 `direct ticket hook installed` / `drop enhancement hooks installed`，`Loading Items Success`，均 ready。
+  - [ ] 待实测：70 券 SP 正确、券立即消失、重登不复活；券池多件独立掉落；多件掉落落点分散。
+- 回滚：`frida.js.bak-20261130-before-ticket-sp-independent`；数据库 `skill_bak_20261130_before_spfix.sql`。
+
 ## 变更记录
 
 - **2026-11-22**：完成部署与 Tailscale；GM 网页上线；掉率一阶段（紫/粉 ×10）与二阶段（粉再 ×10）；PVF 首改因 CRC 校验启动失败，已回滚并按正确流程重打包上线。
@@ -362,3 +381,4 @@
 - **2026-11-28（三档概率 + 新独立池）**：远古基础 10/12.5/15/17.5/17.5%，异界 +5、魂图 +10 个百分点；主额外池加入硬币 `8388×100`、纯净的增幅书 `1286`、优质便携式分解机 `2600548×20`；新增附魔宝珠 26 件、灿烂徽章 16 件、三国名将礼盒 `[10008769,10008770]` 三个独立池；三国两礼盒合并为一个池一次判定，`10008770` 从主池移除；数量 >1 用 `drop_item` 钩子改为地面堆叠。未改 PVF。
 - **2026-11-28（赛丽亚商店第二批）**：`itemshop/equipmentshop7.shp` 新增鹰眼药剂 `2600019`、燃烧瓶 `6005`、爆弹 `6012`、神秘世界的玩具 `2600257`、天空树果实 `6004`、狂龙之吼 `1025`、睡眠贝肉 `1061`、火蜥蜴药水 `1017`、雪杰克药水 `1018`、暗黑倾向药剂 `1082`、邪恶药剂 `1072`，统一 50,000；价格写入对应 `.stk` 的 `[price]`。PVF 完整重排，大小 `184,481,056`，SHA-256 `8d09572e...`，全量 CRC 0 错误，两频道启动成功，guard 已同步。备份 `Script.pvf.bak-20261128-before-seria-shop2`。
 - **2026-11-28（赛丽亚商店第三批：50 级传承）**：上架神圣的战争女神防具 25 件、神圣的斗魔命运首饰 3 件、50 级普通传承武器 28 件，统一 1,000,000；价格写入 `.equ` `[price]`，商店 `.shp` 增加 56 个 ID。PVF 完整重排，大小 `184,481,336`，SHA-256 `8ec0b3e4...`，57 个文件内容变化，全量 CRC 0 错误，两频道启动成功，guard 已同步。备份 `Script.pvf.bak-20261128-before-seria-shop3`。
+- **2026-11-30（70 券 SP/消耗 + 独立掉落 + 分散）**：`api_CUser_gain_exp_sp` 清零 SP/SFP 输出参数，修复 70 券使用后 SP 变成 `0x01000000+`；删除券后补 `CUser::SendUpdateItem` + `CUser::SaveInventory`，解决客户端不消失/重登复活；`TICKET_BOSS_DROPS` 改为 6 件逐件独立；`CParty::drop_item_gm` 通知坐标 300/240 随机偏移 ±80，解决多件掉落重叠。数据库修复 charac_no=4 为 `7680/7680`、Rain 为 `255/3450`。frida 语法通过、两频道加载正常。备份 `frida.js.bak-20261130-before-ticket-sp-independent`、`skill_bak_20261130_before_spfix.sql`。
