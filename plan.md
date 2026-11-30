@@ -369,6 +369,21 @@
   - [ ] 待实测：异界最终 Boss 掉三种礼盒；`3311/3290` 等材料 10x；分解异界装备输出 10x。
 - 回滚：`frida.js.bak-20261130-before-otherverse-box-material10x`。
 
+## 已完成（待在线实测）— 镇魂图 10x + Boss 惊喜掉落 + 时空之门修复（2026-12-01）
+
+- **镇魂图 10x 毕业**
+  - 魂图 Boss 额外池新增惊喜掉落：`镇魂之石 10000204 ×10`，概率沿用当前额外池 `rd.rate`，即 20% / 22.5% / 25% / 27.5% / 27.5%。
+  - 一次清完 7 个魂图 Boss，期望约 14~19 个镇魂之石；相比每日任务 1~2 个，约 10 倍毕业速度。
+  - 释魂升级材料 `灵魂之痕 / 上级元素结晶 / 无色大晶体` 仍享受已有材料倍率。
+- **时空之门误掉修复**
+  - 根因：`61614/61628` 是 `TimeGate/OldScreamingCave` 的怪物，被列入 `ANCIENT_BOSS_IDS`；Boss 额外池只按怪物模板 ID 触发，导致时空之门普通图也掉增幅券、硬币、礼盒等。
+  - 修复：从 `ANCIENT_BOSS_IDS` 移除 `61614/61628`；新增 `CBattle_Field::get_dungeon_index`（`0x0822D0D8`）读取副本索引，`TIME_GATE_DUNGEON_IDS`（`70~77`、`515/518`、`10001/10002`）直接跳过 Boss 额外池。
+  - 日志：`boss extra pool skipped: timegate dungeon=... boss=...`（最多 20 条）。
+- **验证**
+  - `frida.js` 通过 esprima 语法检查；两频道热加载 `drop enhancement hooks installed` / `otherverse disassemble x10 hooks installed`，均 ready。
+  - [ ] 待实测：魂图 Boss 掉 `镇魂之石 ×10`；时空之门普通图不再掉增幅券/硬币/礼盒；魂图/异界/远古额外池仍正常。
+- 回滚：`frida.js.bak-20261201-before-soul-surprise-timegate`。
+
 ## 变更记录
 
 - **2026-11-22**：完成部署与 Tailscale；GM 网页上线；掉率一阶段（紫/粉 ×10）与二阶段（粉再 ×10）；PVF 首改因 CRC 校验启动失败，已回滚并按正确流程重打包上线。
@@ -408,3 +423,4 @@
 - **2026-11-30（70 券 SP/消耗 + 独立掉落 + 分散）**：`api_CUser_gain_exp_sp` 清零 SP/SFP 输出参数，修复 70 券使用后 SP 变成 `0x01000000+`；删除券后补 `CUser::SendUpdateItem` + `CUser::SaveInventory`，解决客户端不消失/重登复活；`TICKET_BOSS_DROPS` 改为 6 件逐件独立；`CParty::drop_item_gm` 通知坐标 300/240 随机偏移 ±80，解决多件掉落重叠。数据库修复 charac_no=4 为 `7680/7680`、Rain 为 `255/3450`。frida 语法通过、两频道加载正常。备份 `frida.js.bak-20261130-before-ticket-sp-independent`、`skill_bak_20261130_before_spfix.sql`。
 - **2026-11-30（宝珠/徽章随机 3 件，删除三国礼盒）**：`ENCHANT_BEAD_DROPS` / `TOP_EMBLEM_DROPS` 命中后用 `pick_random_unique(pool, 3)` 取 3 件不同物品，逐件掉落，每件 1 个；删除 `SANGUO_BOX_DROPS` 与 `sanguo box drop` 判定，三国名将礼盒不再掉落。frida 语法通过，两频道热加载正常。
 - **2026-11-30（异界礼盒 + 材料/分解 10x）**：新增异界 Boss 三种勇者礼盒（`8382/8383/8670/8671`，随机 1 种，`rd.rate` 15%~22.5%）；新增 `OTHERVERSE_MATERIAL_IDS`，异次元碎片/恶魔结晶/异界记忆碎片等固定 ×10；新增 `otherverse_equipment_ids.txt`（7,710 件）与 `DisJoint::GetResult` / `CDisjointer::get_disjoint_result_` 钩子，分解异界装备结果 ×10。frida 语法通过，两频道热加载 `equipment_ids=7710`。备份 `frida.js.bak-20261130-before-otherverse-box-material10x`。
+- **2026-12-01（镇魂图 10x + 时空之门修复）**：魂图 Boss 额外池新增 `镇魂之石 10000204 ×10` 惊喜掉落，概率沿用 `rd.rate`（20%~27.5%）；从 `ANCIENT_BOSS_IDS` 移除 TimeGate/OldScreamingCave 的 `61614/61628`，并新增 `CBattle_Field::get_dungeon_index` 过滤，时空之门普通副本 `70~77/515/518/10001/10002` 不再触发 Boss 额外池。frida 语法通过，两频道热加载正常。备份 `frida.js.bak-20261201-before-soul-surprise-timegate`。

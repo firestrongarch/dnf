@@ -523,8 +523,10 @@ sell = floor([value] × percent / 1000)
   - 主额外池 `TICKET_BOSS_EXTRA_DROPS`（TP+1 `1204`、SP+20 `1038`、硬币 `8388×100`、增幅书 `1286`、分解机 `2600548×20`）逐件独立；
   - 独立池：毕业附魔宝珠 26 件、顶级灿烂徽章 16 件，各池一次判定；命中后用 `pick_random_unique(pool, 3)` 取 3 件不重复物品，分别掉落、每件 1 个；三国礼盒已删除，不再掉落；
   - 异界 Boss 专属礼盒池：2期防具 `8382`、3期防具 `8383`、2期辅助/魔法石 `8670/8671`，命中后随机 1 种，概率沿用 `rd.rate`（异界 15%~22.5%）；
+  - 魂图 Boss 惊喜掉落：`镇魂之石 10000204 ×10`，概率沿用 `rd.rate`（魂图 20%~27.5%）；7 个魂图 Boss 全清期望约 14~19 个，约 10 倍毕业速度；
   - 基础（远古）难度 1~5 为 10%/12.5%/15%/17.5%/17.5%（千分比数组 `[0,100,125,150,175,175]`），异界 +50（+5 个百分点），魂图 +100（+10 个百分点）；
-  - 难度用 `CBattle_Field::get_dungeon_diff`（0x080F981C）从 `party+0xB24` 读取；
+  - 难度用 `CBattle_Field::get_dungeon_diff`（0x080F981C）从 `party+0xB24` 读取；副本索引用 `CBattle_Field::get_dungeon_index`（0x0822D0D8）从同一对象读取；
+  - 时空之门普通副本 `TIME_GATE_DUNGEON_IDS`（70~77/515/518/10001/10002）直接跳过 Boss 额外池；`61614/61628` 是 TimeGate/OldScreamingCave 怪物，已从 `ANCIENT_BOSS_IDS` 移除；
   - 数量 >1 的条目由 `CBattle_Field::drop_item` 钩子改写 `map_item+0x17`，生成地面堆叠，不进背包；目前只有硬币 100、分解机 20；宝珠/徽章改为随机 3 件逐件掉落，不走堆叠；
   - 异界材料 `OTHERVERSE_MATERIAL_IDS`（`3311/3290/3293/3245/8041/4327/1183/1254-1257/4342/4485/3228/3229/3302/4735-4738/3287-3289`）在 `CBattle_Field::drop_item` 地面掉落钩子固定 ×10；`set_add_info` 对它们跳过，避免与随机 1~20 叠加；
   - 分解异界装备：`otherverse_equipment_ids.txt`（7,710 件）白名单；钩 `DisJoint::GetResult`（0x084733F6）和 `CDisjointer::get_disjoint_result_`（0x085D234A），把 `DisJointResult` 的 main/extra/big ×10；
